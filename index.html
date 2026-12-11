@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VMS Group | Planning & Produzione Live</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --vms-orange: #ff7f00;
+      --vms-dark: #181a1f;
+      --vms-bg: #f4f6f9;
+    }
+    body { background-color: var(--vms-bg); font-family: 'Segoe UI', system-ui, sans-serif; color: #222; }
+    .navbar-vms { background: #fff; border-bottom: 3px solid var(--vms-orange); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    .nav-pills .nav-link { color: #444; font-weight: 600; border-radius: 6px; padding: 8px 16px; }
+    .nav-pills .nav-link.active { background-color: var(--vms-orange); color: #fff; }
+    .card-vms { border: none; border-radius: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.05); background: #fff; }
+    
+    /* Mappatura Colori Planning */
+    .ev-Giallo { border-left: 6px solid #f1c40f !important; background-color: #fef9e7; }
+    .ev-Ambra { border-left: 6px solid #f39c12 !important; background-color: #fef5e7; }
+    .ev-Arancione { border-left: 6px solid #e67e22 !important; background-color: #fdf2e9; }
+    .ev-Arancione-scuro { border-left: 6px solid #d35400 !important; background-color: #fbeee6; }
+    .ev-Rosa { border-left: 6px solid #ff6b81 !important; background-color: #fff0f3; }
+    .ev-Magenta { border-left: 6px solid #e84393 !important; background-color: #fcebf4; }
+    .ev-Viola { border-left: 6px solid #8e44ad !important; background-color: #f4ecf7; }
+    .ev-Verde { border-left: 6px solid #2ecc71 !important; background-color: #eafaf1; }
+    .ev-Verde-scuro { border-left: 6px solid #1e8449 !important; background-color: #e8f8f5; }
+    .ev-Rosso { border-left: 6px solid #e74c3c !important; background-color: #fdedec; }
+    .ev-Bordeaux { border-left: 6px solid #922b21 !important; background-color: #f9ebea; }
+    .ev-Azzurro { border-left: 6px solid #3498db !important; background-color: #ebf5fb; }
+    .ev-Blu { border-left: 6px solid #1f618d !important; background-color: #eaf2f8; }
+    .ev-Turchese { border-left: 6px solid #1abc9c !important; background-color: #e8f8f5; }
+    .ev-Lime { border-left: 6px solid #a3cb38 !important; background-color: #f4f9e8; }
+    .ev-Marrone { border-left: 6px solid #795548 !important; background-color: #efebe9; }
+    .ev-Grigio, .ev-Nessuno { border-left: 6px solid #95a5a6 !important; background-color: #f8f9fa; }
+
+    .stato-Annullato, .stato-Posticipato { text-decoration: line-through; opacity: 0.65; }
+    .badge-sigla { display: inline-block; min-width: 26px; text-align: center; font-weight: 700; font-size: 0.75rem; padding: 2px 5px; border-radius: 4px; background: #2c3e50; color: #fff; }
+    .sala-header { background: #0097e6; color: #fff; padding: 6px 12px; border-radius: 6px; font-weight: 600; margin-top: 12px; }
+    .conflict-alert { background-color: #ffdddd !important; border: 1px solid #e74c3c !important; color: #c0392b !important; }
+    .missing-role { background-color: #fff3cd !important; border: 1px dashed #f39c12 !important; color: #856404 !important; }
+    
+    /* Matrice Disponibilità */
+    .matrix-table th, .matrix-table td { font-size: 0.78rem; padding: 5px; text-align: center; vertical-align: middle; white-space: nowrap; }
+    .matrix-sticky { position: sticky; left: 0; background: #fff; z-index: 2; font-weight: 600; text-align: left !important; border-right: 2px solid #dee2e6; }
+    .cell-busy { background-color: #d6eaf8 !important; color: #1b4f72; font-weight: 600; }
+    .cell-double { background-color: #f5b7b1 !important; color: #78281f; font-weight: 700; }
+    .cell-absent { background-color: #fadbd8 !important; color: #922b21; font-style: italic; }
+
+    #loaderOverlay { position: fixed; inset: 0; background: rgba(255,255,255,0.9); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+
+<div id="loaderOverlay">
+  <div class="spinner-border text-warning" style="width: 3rem; height: 3rem;" role="status"></div>
+  <h5 class="mt-3 fw-bold">Sincronizzazione Planning VMS Group...</h5>
+</div>
+
+<nav class="navbar navbar-expand-lg navbar-vms sticky-top px-3 py-2">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold d-flex align-items-center" href="#">
+      <span style="background:var(--vms-orange); color:#fff; padding:4px 10px; border-radius:6px; margin-right:10px;">VMS</span>
+      <span>Planning Produzione</span>
+    </a>
+    
+    <ul class="nav nav-pills mx-auto my-2 my-lg-0" id="mainTabs">
+      <li class="nav-item"><button class="nav-link active" data-view="giornata">📋 Giornata</button></li>
+      <li class="nav-item"><button class="nav-link" data-view="eventi">📅 Eventi & Calendario</button></li>
+      <li class="nav-item"><button class="nav-link" data-view="disponibilita">👥 Disponibilità Tecnici</button></li>
+      <li class="nav-item"><button class="nav-link" data-view="logistica">🚚 Logistica & Viaggi</button></li>
+      <li class="nav-item"><button class="nav-link" data-view="tecnici">📞 Anagrafica Tecnici</button></li>
+    </ul>
+
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-dark" onclick="loadAllData()" title="Aggiorna dati dal Foglio">🔄 Aggiorna</button>
+      <button id="btnUnlock" class="btn btn-sm btn-warning fw-bold text-dark" onclick="toggleEditMode()">🔒 Sblocca Modifiche</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid py-4 px-lg-4">
+
+  <div id="editToolbar" class="alert alert-warning d-none justify-content-between align-items-center shadow-sm mb-4">
+    <div>
+      <strong>🔓 Modalità Modifica Attiva</strong> — Le modifiche vengono salvate direttamente nelle tabelle del Google Sheet.
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-sm btn-dark" onclick="openModalEvento()">+ Evento</button>
+      <button class="btn btn-sm btn-dark" onclick="openModalGiorno()">+ Giorno/Fase</button>
+      <button class="btn btn-sm btn-dark" onclick="openModalTurno()">+ Turno Tecnico</button>
+      <button class="btn btn-sm btn-dark" onclick="openModalViaggio()">+ Viaggio Furgone</button>
+      <button class="btn btn-sm btn-danger" onclick="openModalAssenza()">+ Assenza/Ferie</button>
+    </div>
+  </div>
+
+  <!-- 1. VISTA GIORNATA -->
+  <div id="view-giornata" class="app-view">
+    <div class="row align-items-center mb-3">
+      <div class="col-md-6">
+        <h3 class="fw-bold mb-0">📋 Vista Giornata Operativa</h3>
+        <small class="text-muted">Eventi, fasi, tecnici con telefoni e viaggi del giorno selezionato</small>
+      </div>
+      <div class="col-md-6 d-flex justify-content-md-end align-items-center gap-2 mt-2 mt-md-0">
+        <button class="btn btn-outline-secondary btn-sm" onclick="shiftGiornata(-1)">◀ Giorno Prec.</button>
+        <input type="date" id="giornataDate" class="form-control form-control-sm fw-bold" style="width: 165px;" onchange="renderGiornata()">
+        <button class="btn btn-outline-secondary btn-sm" onclick="setGiornataToday()">Oggi</button>
+        <button class="btn btn-outline-secondary btn-sm" onclick="shiftGiornata(1)">Giorno Succ. ▶</button>
+      </div>
+    </div>
+    <div id="giornataContainer" class="row g-3"></div>
+  </div>
+
+  <!-- 2. VISTA EVENTI & CALENDARIO -->
+  <div id="view-eventi" class="app-view d-none">
+    <div class="card card-vms p-3 mb-4">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-4">
+          <input type="text" id="searchEvento" class="form-control" placeholder="🔍 Cerca evento, cliente, luogo o preventivo..." oninput="renderEventi()">
+        </div>
+        <div class="col-md-3">
+          <select id="filterStato" class="form-select" onchange="renderEventi()">
+            <option value="">Tutti gli stati</option>
+            <option value="Confermato">🟢 Confermato</option>
+            <option value="Da confermare">🟡 Da confermare</option>
+            <option value="Annullato">🔴 Annullato</option>
+            <option value="Posticipato">⚪ Posticipato</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select id="filterMese" class="form-select" onchange="renderEventi()">
+            <option value="">Tutti i mesi</option>
+          </select>
+        </div>
+        <div class="col-md-2 text-end">
+          <span id="eventiCounter" class="badge bg-dark fs-6">0 eventi</span>
+        </div>
+      </div>
+    </div>
+    <div id="eventiListContainer" class="row g-3"></div>
+  </div>
+
+  <!-- 3. VISTA DISPONIBILITÀ TECNICI -->
+  <div id="view-disponibilita" class="app-view d-none">
+    <div class="card card-vms p-3 mb-3">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-3">
+          <label class="small fw-bold">Dal giorno (14 giorni):</label>
+          <input type="date" id="dispStartDate" class="form-control form-control-sm" onchange="renderDisponibilita()">
+        </div>
+        <div class="col-md-3">
+          <label class="small fw-bold">Filtra Reparto:</label>
+          <select id="dispReparto" class="form-select form-select-sm" onchange="renderDisponibilita()">
+            <option value="">Tutti i reparti</option>
+            <option value="Video">Video</option>
+            <option value="Audio">Audio</option>
+            <option value="Camera">Camera</option>
+            <option value="Luci">Luci</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="small fw-bold">Cerca Tecnico:</label>
+          <input type="text" id="dispSearch" class="form-control form-control-sm" placeholder="Cognome o mansione..." oninput="renderDisponibilita()">
+        </div>
+        <div class="col-md-3 text-end pt-3">
+          <span class="badge cell-busy border me-1">Impegnato</span>
+          <span class="badge cell-double border me-1">Doppio Impegno</span>
+          <span class="badge cell-absent border">Assente/Ferie</span>
+        </div>
+      </div>
+    </div>
+    <div class="card card-vms p-2 table-responsive">
+      <table class="table table-bordered matrix-table mb-0" id="matrixDispTable"></table>
+    </div>
+  </div>
+
+  <!-- 4. VISTA LOGISTICA & VIAGGI -->
+  <div id="view-logistica" class="app-view d-none">
+    <div class="row g-3">
+      <div class="col-lg-8">
+        <div class="card card-vms p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">🚚 Programmazione Viaggi Furgoni</h5>
+            <input type="date" id="logisticaDateFilter" class="form-control form-control-sm" style="width:165px;" onchange="renderLogistica()">
+          </div>
+          <div id="viaggiListContainer"></div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="card card-vms p-3 mb-3">
+          <h6 class="fw-bold border-bottom pb-2">🚐 Flotta Furgoni VMS</h6>
+          <ul class="list-group list-group-flush small" id="flottaList"></ul>
+        </div>
+        <div class="card card-vms p-3">
+          <h6 class="fw-bold border-bottom pb-2">🧑‍✈️ Driver Abilitati</h6>
+          <ul class="list-group list-group-flush small" id="driverList"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. VISTA ANAGRAFICA TECNICI -->
+  <div id="view-tecnici" class="app-view d-none">
+    <div class="card card-vms p-3">
+      <div class="row mb-3">
+        <div class="col-md-5">
+          <input type="text" id="searchTecnico" class="form-control" placeholder="🔍 Cerca tecnico, mansione, cooperativa o reparto..." oninput="renderTecnici()">
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small">
+          <thead class="table-dark">
+            <tr>
+              <th>Nome Planning</th>
+              <th>Nome Completo</th>
+              <th>Reparto</th>
+              <th>Mansioni</th>
+              <th>Telefono</th>
+              <th>Cooperativa / P.IVA</th>
+            </tr>
+          </thead>
+          <tbody id="tecniciTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL SCHEDA EVENTO -->
+<div class="modal fade" id="schedaEventoModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" id="schedaModalHeader">
+        <div>
+          <h4 class="modal-title fw-bold mb-0" id="schedaTitle">Titolo Evento</h4>
+          <small id="schedaSubtitle"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="schedaModalBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FORM GENERICO -->
+<div class="modal fade" id="formModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <h5 class="modal-title" id="formModalTitle">Inserisci Dati</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="formModalBody"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const API_URL = "https://script.google.com/a/macros/vms4events.com/s/AKfycbzUSi60GkCtP2MyyVS4_2V6yt2keLfi9F-BSgz2pgyRTgtz8nbV6FIG4Db1q0XVWtU/exec";
+
+let DB = { eventi: [], giorni: [], turni: [], viaggi: [], assenze: [], tecnici: [], logistica: {}, liste: {} };
+let editPassword = sessionStorage.getItem("vms_edit_pwd") || "";
+
+document.addEventListener("DOMContentLoaded", () => {
+  setGiornataToday();
+  document.getElementById("dispStartDate").value = new Date().toISOString().split("T")[0];
+  updateEditUI();
+  setupNavigation();
+  loadAllData();
+});
+
+function setupNavigation() {
+  document.querySelectorAll("#mainTabs .nav-link").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#mainTabs .nav-link").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".app-view").forEach(v => v.classList.add("d-none"));
+      document.getElementById("view-" + btn.dataset.view).classList.remove("d-none");
+    });
+  });
+}
+
+function toggleEditMode() {
+  if (editPassword) {
+    editPassword = "";
+    sessionStorage.removeItem("vms_edit_pwd");
+    updateEditUI();
+  } else {
+    const pwd = prompt("Inserisci la password di squadra per abilitare le modifiche al planning:");
+    if (pwd) {
+      editPassword = pwd;
+      sessionStorage.setItem("vms_edit_pwd", pwd);
+      updateEditUI();
+    }
+  }
+}
+
+function updateEditUI() {
+  const btn = document.getElementById("btnUnlock");
+  const bar = document.getElementById("editToolbar");
+  if (editPassword) {
+    btn.className = "btn btn-sm btn-success fw-bold";
+    btn.innerHTML = "🔓 Modifiche Sbloccate";
+    bar.classList.remove("d-none");
+    bar.classList.add("d-flex");
+  } else {
+    btn.className = "btn btn-sm btn-warning fw-bold text-dark";
+    btn.innerHTML = "🔒 Sblocca Modifiche";
+    bar.classList.add("d-none");
+    bar.classList.remove("d-flex");
+  }
+}
+
+async function loadAllData() {
+  document.getElementById("loaderOverlay").style.display = "flex";
+  try {
+    const res = await fetch(API_URL);
+    DB = await res.json();
+    populateMonthFilter();
+    renderGiornata();
+    renderEventi();
+    renderDisponibilita();
+    renderLogistica();
+    renderTecnici();
+  } catch (e) {
+    alert("Errore di connessione al Google Sheet. Verifica che l'App Web su Apps Script sia pubblicata con accesso 'Chiunque'.");
+    console.error(e);
+  }
+  document.getElementById("loaderOverlay").style.display = "none";
+}
+
+function parseItaDate(str) {
+  if (!str) return null;
+  const clean = str.replace(/^[a-z]{3}\s+/i, "").trim();
+  const parts = clean.split("/");
+  if (parts.length !== 3) return null;
+  return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+}
+
+function toIsoDate(dateObj) {
+  if (!dateObj) return "";
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getTechPhone(nomePlanning) {
+  const t = DB.tecnici.find(x => (x["Nome nel planning"] || "").toLowerCase() === (nomePlanning || "").toLowerCase());
+  return t ? t["Telefono"] : "";
+}
+
+function setGiornataToday() {
+  document.getElementById("giornataDate").value = new Date().toISOString().split("T")[0];
+  renderGiornata();
+}
+function shiftGiornata(days) {
+  const inp = document.getElementById("giornataDate");
+  const d = new Date(inp.value);
+  d.setDate(d.getDate() + days);
+  inp.value = d.toISOString().split("T")[0];
+  renderGiornata();
+}
+
+function renderGiornata() {
+  const targetIso = document.getElementById("giornataDate").value;
+  const targetDate = new Date(targetIso + "T00:00:00");
+  const container = document.getElementById("giornataContainer");
+  container.innerHTML = "";
+
+  const activeEvents = DB.eventi.filter(ev => {
+    const d1 = parseItaDate(ev["Dal"]);
+    const d2 = parseItaDate(ev["Al"]) || d1;
+    return d1 && d2 && targetDate >= d1 && targetDate <= d2;
+  });
+
+  if (activeEvents.length === 0) {
+    container.innerHTML = `<div class="col-12"><div class="card card-vms p-5 text-center text-muted"><h5>Nessun evento programmato per questa data.</h5></div></div>`;
+    return;
+  }
+
+  activeEvents.forEach(ev => {
+    const evName = ev["Evento"];
+    const colorClass = "ev-" + (ev["Colore"] || "Giallo").replace(/\s+/g, "-");
+    const statoClass = "stato-" + (ev["Stato"] || "");
+    
+    const dayRow = DB.giorni.find(g => g["Evento"] === evName && toIsoDate(parseItaDate(g["Data"])) === targetIso);
+    const dayTurni = DB.turni.filter(t => {
+      if (t["Evento"] !== evName) return false;
+      const td1 = parseItaDate(t["Dal (effettivo)"] || t["Dal"] || ev["Dal"]);
+      const td2 = parseItaDate(t["Al (effettivo)"] || t["Al"] || ev["Al"]);
+      return td1 && td2 && targetDate >= td1 && targetDate <= td2;
+    });
+    const dayViaggi = DB.viaggi.filter(v => v["Evento"] === evName && toIsoDate(parseItaDate(v["Data"])) === targetIso);
+
+    let turniHtml = dayTurni.map(t => {
+      const tech = t["Tecnico"];
+      const phone = getTechPhone(tech);
+      const isMissing = !tech || tech.trim() === "";
+      return `
+        <div class="d-flex justify-content-between align-items-center py-1 border-bottom ${isMissing ? 'missing-role px-2 rounded' : ''}">
+          <div>
+            <span class="fw-semibold">${t["Ruolo"]}</span>
+            ${t["Sala"] ? `<span class="badge bg-info text-dark ms-1">${t["Sala"]}</span>` : ''}
+          </div>
+          <div>
+            ${isMissing ? '<span class="fw-bold">⚠️ DA COPRIRE</span>' : `<strong>${tech}</strong> ${phone ? `<a href="tel:${phone}" class="btn btn-xs btn-outline-success py-0 px-1 ms-1" style="font-size:0.75rem;">📞 ${phone}</a>` : ''}`}
+          </div>
+        </div>`;
+    }).join("") || `<div class="text-muted small fst-italic">Nessun tecnico assegnato</div>`;
+
+    let viaggiHtml = dayViaggi.filter(v => v["Furgone"] || v["Driver"]).map(v => `
+      <div class="bg-light p-2 rounded mt-2 small border">
+        🚚 <strong>${v["Furgone"] || 'Mezzo N/D'}</strong> — Driver: <strong>${v["Driver"] || 'N/D'}</strong> (${v["Tipo viaggio"] || ''})
+        ${v["Ora scarico"] ? ` | ↓ Scarico: <b>${v["Ora scarico"]}</b>` : ''}
+        ${v["Ora ricarico"] ? ` | ↑ Ricarico: <b>${v["Ora ricarico"]}</b>` : ''}
+      </div>
+    `).join("");
+
+    container.innerHTML += `
+      <div class="col-lg-6">
+        <div class="card card-vms p-3 h-100 ${colorClass}">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <h5 class="fw-bold mb-1 ${statoClass}" style="cursor:pointer;" onclick="openSchedaEvento('${evName.replace(/'/g, "\\'")}')">${evName} ↗</h5>
+              <div class="small text-muted">📍 ${dayRow && dayRow["Luogo (se diverso)"] ? dayRow["Luogo (se diverso)"] : (ev["Luogo"] || 'Luogo N/D')}</div>
+            </div>
+            <span class="badge ${ev["Stato"] === 'Confermato' ? 'bg-success' : (ev["Stato"] === 'Annullato' ? 'bg-danger' : 'bg-warning text-dark')}">${ev["Stato"]}</span>
+          </div>
+          
+          <div class="my-2 p-2 bg-white rounded border small">
+            <strong>Fase del giorno:</strong> ${dayRow ? `${dayRow["Fase / dettaglio"]} ${dayRow["Orario"] ? '(' + dayRow["Orario"] + ')' : ''}` : 'Non specificata'}
+            ${dayRow && dayRow["Note"] ? `<div class="text-muted mt-1">📝 ${dayRow["Note"]}</div>` : ''}
+          </div>
+
+          <div class="mt-2">
+            <div class="small fw-bold text-uppercase text-muted mb-1">Squadra Tecnica (${dayTurni.length})</div>
+            ${turniHtml}
+          </div>
+          ${viaggiHtml}
+        </div>
+      </div>`;
+  });
+}
+
+function populateMonthFilter() {
+  const sel = document.getElementById("filterMese");
+  const months = new Set();
+  DB.eventi.forEach(ev => {
+    const d = parseItaDate(ev["Dal"]);
+    if (d) months.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  });
+  Array.from(months).sort().forEach(m => {
+    sel.innerHTML += `<option value="${m}">${m}</option>`;
+  });
+}
+
+function renderEventi() {
+  const q = document.getElementById("searchEvento").value.toLowerCase();
+  const st = document.getElementById("filterStato").value;
+  const ms = document.getElementById("filterMese").value;
+  const container = document.getElementById("eventiListContainer");
+  container.innerHTML = "";
+
+  const filtered = DB.eventi.filter(ev => {
+    const textMatch = (ev["Evento"] + " " + ev["Luogo"] + " " + ev["Prev. n°"]).toLowerCase().includes(q);
+    const statoMatch = !st || ev["Stato"] === st;
+    const d = parseItaDate(ev["Dal"]);
+    const meseStr = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : "";
+    const meseMatch = !ms || meseStr === ms;
+    return textMatch && statoMatch && meseMatch;
+  });
+
+  document.getElementById("eventiCounter").innerText = `${filtered.length} eventi`;
+
+  filtered.forEach(ev => {
+    const evName = ev["Evento"];
+    const colorClass = "ev-" + (ev["Colore"] || "Giallo").replace(/\s+/g, "-");
+    const statoClass = "stato-" + (ev["Stato"] || "");
+    const evGiorni = DB.giorni.filter(g => g["Evento"] === evName);
+    const sigleHtml = evGiorni.map(g => `<span class="badge-sigla me-1" title="${g["Data"]}: ${g["Fase / dettaglio"]}">${g["Sigla"] || '•'}</span>`).join("");
+
+    container.innerHTML += `
+      <div class="col-md-6 col-xl-4">
+        <div class="card card-vms p-3 h-100 ${colorClass}" style="cursor:pointer;" onclick="openSchedaEvento('${evName.replace(/'/g, "\\'")}')">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <h6 class="fw-bold mb-0 ${statoClass}">${evName}</h6>
+            <span class="badge bg-dark">${ev["Tipo"] || 'Evento'}</span>
+          </div>
+          <div class="small text-muted mb-2">
+            📅 <strong>${ev["Dal"]}</strong> → <strong>${ev["Al"]}</strong><br>
+            📍 ${ev["Luogo"] || 'N/D'} ${ev["Prev. n°"] ? `| Prev: <b>${ev["Prev. n°"]}</b>` : ''}
+          </div>
+          <div class="mb-2">${sigleHtml}</div>
+          <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top small">
+            <span class="fw-bold ${ev["Stato"] === 'Confermato' ? 'text-success' : 'text-danger'}">${ev["Stato"]}</span>
+            <span>👥 ${ev["Tecnici assegnati"] || 0} tecnici ${parseInt(ev["Ruoli da coprire"]) > 0 ? `<span class="badge bg-warning text-dark">⚠️ ${ev["Ruoli da coprire"]} da coprire</span>` : ''}</span>
+          </div>
+        </div>
+      </div>`;
+  });
+}
+
+function openSchedaEvento(evName) {
+  const ev = DB.eventi.find(e => e["Evento"] === evName);
+  if (!ev) return;
+
+  document.getElementById("schedaTitle").innerText = ev["Evento"];
+  document.getElementById("schedaSubtitle").innerHTML = `Prev. n°: <b>${ev["Prev. n°"] || 'N/D'}</b> | Stato: <b>${ev["Stato"]}</b> | Luogo: <b>${ev["Luogo"]}</b> | Dal <b>${ev["Dal"]}</b> al <b>${ev["Al"]}</b>`;
+
+  const evGiorni = DB.giorni.filter(g => g["Evento"] === evName);
+  const evTurni = DB.turni.filter(t => t["Evento"] === evName);
+
+  const saleList = (ev["Sale coinvolte"] || "").split(";").map(s => s.trim()).filter(Boolean);
+  const gruppiSale = { "Senza sala assegnata": [] };
+  saleList.forEach(s => gruppiSale[s] = []);
+
+  evTurni.forEach(t => {
+    const s = (t["Sala"] || "").trim();
+    if (s && gruppiSale[s]) gruppiSale[s].push(t);
+    else if (s) { gruppiSale[s] = [t]; }
+    else gruppiSale["Senza sala assegnata"].push(t);
+  });
+
+  let html = `
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      ${ev["Lista materiali (link)"] ? `<a href="${ev["Lista materiali (link)"]}" target="_blank" class="btn btn-sm btn-primary fw-bold">📦 Apri Lista Materiali (Drive) ↗</a>` : ''}
+      ${editPassword ? `<button class="btn btn-sm btn-warning fw-bold text-dark" onclick="openModalEvento(${ev._rowIndex})">✏️ Modifica Evento</button>` : ''}
+      ${editPassword ? `<button class="btn btn-sm btn-outline-dark" onclick="openModalTurno(null, '${evName.replace(/'/g, "\\'")}')">+ Aggiungi Tecnico</button>` : ''}
+    </div>
+    ${ev["Note"] ? `<div class="alert alert-light border small"><strong>Note Evento:</strong> ${ev["Note"]}</div>` : ''}
+    
+    <h6 class="fw-bold mt-3">📆 Programma Giornate & Fasi</h6>
+    <div class="table-responsive mb-4">
+      <table class="table table-sm table-bordered small">
+        <thead class="table-light"><tr><th>Data</th><th>Sigla</th><th>Fase</th><th>Orario</th><th>Luogo</th><th>Note</th></tr></thead>
+        <tbody>
+          ${evGiorni.map(g => `<tr><td>${g["Data"]}</td><td><span class="badge-sigla">${g["Sigla"]||''}</span></td><td>${g["Fase / dettaglio"]}</td><td>${g["Orario"]}</td><td>${g["Luogo (se diverso)"]||ev["Luogo"]}</td><td>${g["Note"]}</td></tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+    <h6 class="fw-bold">👥 Squadra Tecnica per Sala</h6>`;
+
+  Object.keys(gruppiSale).forEach(sala => {
+    if (gruppiSale[sala].length === 0) return;
+    html += `<div class="sala-header">${sala}</div>
+      <table class="table table-sm table-hover small mb-3">
+        <thead><tr><th>Mansione / Ruolo</th><th>Tecnico</th><th>Telefono</th><th>Dal</th><th>Al</th><th>Note</th><th>Controllo</th></tr></thead>
+        <tbody>
+          ${gruppiSale[sala].map(t => {
+            const phone = getTechPhone(t["Tecnico"]);
+            const hasConflict = t["Controllo"] && t["Controllo"] !== "" && t["Controllo"] !== "Ruolo da coprire";
+            return `<tr class="${hasConflict ? 'conflict-alert' : (!t["Tecnico"] ? 'missing-role' : '')}">
+              <td class="fw-semibold">${t["Ruolo"]}</td>
+              <td class="fw-bold">${t["Tecnico"] || '⚠️ DA COPRIRE'}</td>
+              <td>${phone ? `<a href="tel:${phone}">${phone}</a>` : '-'}</td>
+              <td>${t["Dal (effettivo)"] || t["Dal"]}</td>
+              <td>${t["Al (effettivo)"] || t["Al"]}</td>
+              <td>${t["Note"]}</td>
+              <td class="fw-bold">${t["Controllo"] || 'OK'}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`;
+  });
+
+  document.getElementById("schedaModalBody").innerHTML = html;
+  new bootstrap.Modal(document.getElementById("schedaEventoModal")).show();
+}
+
+function renderDisponibilita() {
+  const startIso = document.getElementById("dispStartDate").value;
+  const repFilter = document.getElementById("dispReparto").value.toLowerCase();
+  const q = document.getElementById("dispSearch").value.toLowerCase();
+  const startDate = new Date(startIso + "T00:00:00");
+
+  const days = [];
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(startDate);
+    d.setDate(d.getDate() + i);
+    days.push(d);
+  }
+
+  let thead = `<thead><tr class="table-dark"><th class="matrix-sticky bg-dark text-white">Tecnico</th>`;
+  days.forEach(d => {
+    thead += `<th>${d.toLocaleDateString("it-IT", { weekday: "short", day: "2-digit", month: "2-digit" })}</th>`;
+  });
+  thead += `</tr></thead><tbody>`;
+
+  const filteredTechs = DB.tecnici.filter(t => {
+    const repOk = !repFilter || (t["Reparto"] || "").toLowerCase().includes(repFilter);
+    const textOk = ((t["Nome nel planning"] || "") + " " + (t["Mansione"] || "")).toLowerCase().includes(q);
+    return repOk && textOk && t["Nome nel planning"];
+  });
+
+  filteredTechs.forEach(t => {
+    const name = t["Nome nel planning"];
+    thead += `<tr><td class="matrix-sticky">${name} <span class="text-muted fw-normal">(${t["Reparto"] || ''})</span></td>`;
+    days.forEach(d => {
+      const abs = DB.assenze.find(a => {
+        if ((a["Tecnico"] || "").toLowerCase() !== name.toLowerCase()) return false;
+        const ad1 = parseItaDate(a["Dal"]);
+        const ad2 = parseItaDate(a["Al (effettivo)"] || a["Al"] || a["Dal"]);
+        return ad1 && ad2 && d >= ad1 && d <= ad2;
+      });
+      const jobs = DB.turni.filter(tr => {
+        if ((tr["Tecnico"] || "").toLowerCase() !== name.toLowerCase()) return false;
+        const td1 = parseItaDate(tr["Dal (effettivo)"] || tr["Dal"]);
+        const td2 = parseItaDate(tr["Al (effettivo)"] || tr["Al"]);
+        return td1 && td2 && d >= td1 && d <= td2;
+      });
+
+      if (abs) {
+        thead += `<td class="cell-absent" title="${abs["Motivo"]}">ASSENTE (${abs["Motivo"]})</td>`;
+      } else if (jobs.length > 1) {
+        thead += `<td class="cell-double" title="${jobs.map(j => j["Evento"]).join(" + ")}">⚠️ ${jobs.length} EVENTI</td>`;
+      } else if (jobs.length === 1) {
+        thead += `<td class="cell-busy" title="${jobs[0]["Ruolo"]}">${jobs[0]["Evento"].substring(0, 18)}</td>`;
+      } else {
+        thead += `<td></td>`;
+      }
+    });
+    thead += `</tr>`;
+  });
+
+  document.getElementById("matrixDispTable").innerHTML = thead + "</tbody>";
+}
+
+function renderLogistica() {
+  const dateFilter = document.getElementById("logisticaDateFilter").value;
+  
+  document.getElementById("flottaList").innerHTML = (DB.logistica.furgoni || []).map(f => `<li class="list-group-item d-flex justify-content-between"><strong>${f.nome}</strong><span class="text-muted">${f.note}</span></li>`).join("");
+  document.getElementById("driverList").innerHTML = (DB.logistica.driver || []).map(d => `<li class="list-group-item d-flex justify-content-between"><strong>${d.nome}</strong><a href="tel:${d.telefono}">${d.telefono}</a></li>`).join("");
+
+  const viaggiFiltered = DB.viaggi.filter(v => {
+    if (!v["Furgone"] && !v["Driver"] && !dateFilter) return false;
+    if (dateFilter && toIsoDate(parseItaDate(v["Data"])) !== dateFilter) return false;
+    return true;
+  }).slice(0, 50);
+
+  document.getElementById("viaggiListContainer").innerHTML = viaggiFiltered.map(v => `
+    <div class="border rounded p-2 mb-2 small ${v["Controllo"] ? 'conflict-alert' : 'bg-light'}">
+      <div class="d-flex justify-content-between fw-bold">
+        <span>📅 ${v["Data"]} — ${v["Evento"]}</span>
+        <span class="badge bg-dark">${v["Tipo viaggio"] || 'Viaggio'}</span>
+      </div>
+      <div class="mt-1">
+        🚐 <b>${v["Furgone"] || 'Da assegnare'}</b> | 🧑‍✈️ Driver: <b>${v["Driver"] || 'Da assegnare'}</b>
+        ${v["Ora scarico"] ? ` | ↓ Scarico: <b>${v["Ora scarico"]}</b>` : ''}
+        ${v["Ora ricarico"] ? ` | ↑ Ricarico: <b>${v["Ora ricarico"]}</b>` : ''}
+      </div>
+      ${v["Note"] ? `<div class="text-muted mt-1">📝 ${v["Note"]}</div>` : ''}
+    </div>
+  `).join("") || `<p class="text-muted">Nessun viaggio programmato per i filtri selezionati.</p>`;
+}
+
+function renderTecnici() {
+  const q = document.getElementById("searchTecnico").value.toLowerCase();
+  const tbody = document.getElementById("tecniciTableBody");
+  tbody.innerHTML = DB.tecnici.filter(t => JSON.stringify(t).toLowerCase().includes(q)).map(t => `
+    <tr>
+      <td class="fw-bold">${t["Nome nel planning"] || ''}</td>
+      <td>${t["Cognome"] || ''} ${t["Nome"] || ''}</td>
+      <td><span class="badge bg-secondary">${t["Reparto"] || '-'}</span></td>
+      <td>${t["Mansione"] || '-'}</td>
+      <td>${t["Telefono"] ? `<a href="tel:${t["Telefono"]}" class="fw-bold text-decoration-none">📞 ${t["Telefono"]}</a>` : '-'}</td>
+      <td>${t["Cooperativa / P.IVA"] || '-'}</td>
+    </tr>
+  `).join("");
+}
+
+function openModalEvento(rowIndex = null) {
+  const ev = rowIndex ? DB.eventi.find(e => e._rowIndex === rowIndex) : {};
+  const coloriOpts = (DB.liste.colori || ["Giallo","Verde","Arancione","Rosso","Azzurro","Viola"]).map(c => `<option value="${c}" ${ev["Colore"]===c?'selected':''}>${c}</option>`).join("");
+  const statiOpts = (DB.liste.stati || ["Da confermare","Confermato","Annullato","Posticipato"]).map(s => `<option value="${s}" ${ev["Stato"]===s?'selected':''}>${s}</option>`).join("");
+
+  document.getElementById("formModalTitle").innerText = rowIndex ? "Modifica Evento" : "Nuovo Evento";
+  document.getElementById("formModalBody").innerHTML = `
+    <form onsubmit="submitSheetAction(event, 'saveEvento', ${rowIndex})">
+      <div class="mb-2"><label class="small fw-bold">Nome Evento (unico)*</label><input name="evento" class="form-control form-control-sm" value="${ev["Evento"]||''}" required></div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Prev. n°</label><input name="prev" class="form-control form-control-sm" value="${ev["Prev. n°"]||''}"></div>
+        <div class="col-6"><label class="small fw-bold">Stato</label><select name="stato" class="form-select form-select-sm">${statiOpts}</select></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Dal*</label><input type="date" name="dal" class="form-control form-control-sm" value="${toIsoDate(parseItaDate(ev["Dal"]))}" required></div>
+        <div class="col-6"><label class="small fw-bold">Al*</label><input type="date" name="al" class="form-control form-control-sm" value="${toIsoDate(parseItaDate(ev["Al"]))}" required></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-8"><label class="small fw-bold">Luogo</label><input name="luogo" class="form-control form-control-sm" value="${ev["Luogo"]||''}"></div>
+        <div class="col-4"><label class="small fw-bold">Colore</label><select name="colore" class="form-select form-select-sm">${coloriOpts}</select></div>
+      </div>
+      <div class="mb-2"><label class="small fw-bold">Sale coinvolte (separate da ; )</label><input name="sale" class="form-control form-control-sm" placeholder="Palco Main ; Sala 2" value="${ev["Sale coinvolte"]||''}"></div>
+      <div class="mb-2"><label class="small fw-bold">Link Lista Materiali (Google Drive)</label><input name="listaMateriali" class="form-control form-control-sm" value="${ev["Lista materiali (link)"]||''}"></div>
+      <div class="mb-3"><label class="small fw-bold">Note</label><textarea name="note" class="form-control form-control-sm" rows="2">${ev["Note"]||''}</textarea></div>
+      <button type="submit" class="btn btn-warning fw-bold w-100">Salva su Google Sheet</button>
+    </form>`;
+  new bootstrap.Modal(document.getElementById("formModal")).show();
+}
+
+function openModalGiorno() {
+  const evOpts = DB.eventi.map(e => `<option value="${e["Evento"]}">${e["Evento"]}</option>`).join("");
+  const fasiOpts = (DB.liste.fasi || ["Montaggio","Evento","Smontaggio","Prove","Viaggio"]).map(f => `<option value="${f}">${f}</option>`).join("");
+  document.getElementById("formModalTitle").innerText = "Aggiungi Giorno / Fase Evento";
+  document.getElementById("formModalBody").innerHTML = `
+    <form onsubmit="submitSheetAction(event, 'saveGiorno', null)">
+      <div class="mb-2"><label class="small fw-bold">Evento*</label><select name="evento" class="form-select form-select-sm">${evOpts}</select></div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Data*</label><input type="date" name="data" class="form-control form-control-sm" required></div>
+        <div class="col-6"><label class="small fw-bold">Orario (es. 9.00-18.00)</label><input name="orario" class="form-control form-control-sm"></div>
+      </div>
+      <div class="mb-2"><label class="small fw-bold">Fase / Dettaglio</label><select name="fase" class="form-select form-select-sm">${fasiOpts}</select></div>
+      <div class="mb-2"><label class="small fw-bold">Luogo (se diverso)</label><input name="luogo" class="form-control form-control-sm"></div>
+      <div class="mb-3"><label class="small fw-bold">Note giornata</label><textarea name="note" class="form-control form-control-sm" rows="2"></textarea></div>
+      <button type="submit" class="btn btn-warning fw-bold w-100">Aggiungi Giornata</button>
+    </form>`;
+  new bootstrap.Modal(document.getElementById("formModal")).show();
+}
+
+function openModalTurno(rowIndex = null, preselectedEvent = "") {
+  const evOpts = DB.eventi.map(e => `<option value="${e["Evento"]}" ${e["Evento"]===preselectedEvent?'selected':''}>${e["Evento"]}</option>`).join("");
+  const techOpts = `<option value="">-- DA COPRIRE --</option>` + DB.tecnici.map(t => `<option value="${t["Nome nel planning"]}">${t["Nome nel planning"]} (${t["Reparto"]||''})</option>`).join("");
+  document.getElementById("formModalTitle").innerText = "Assegna Turno Tecnico";
+  document.getElementById("formModalBody").innerHTML = `
+    <form onsubmit="submitSheetAction(event, 'saveTurno', null)">
+      <div class="mb-2"><label class="small fw-bold">Evento*</label><select name="evento" class="form-select form-select-sm">${evOpts}</select></div>
+      <div class="mb-2"><label class="small fw-bold">Ruolo / Mansione*</label><input name="ruolo" list="ruoliList" class="form-control form-control-sm" required>
+        <datalist id="ruoliList">${(DB.liste.ruoli||[]).map(r => `<option value="${r}">`).join("")}</datalist>
+      </div>
+      <div class="mb-2"><label class="small fw-bold">Tecnico (lascia vuoto se da coprire)</label><select name="tecnico" class="form-select form-select-sm">${techOpts}</select></div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Dal (opzionale)</label><input type="date" name="dal" class="form-control form-control-sm"></div>
+        <div class="col-6"><label class="small fw-bold">Al (opzionale)</label><input type="date" name="al" class="form-control form-control-sm"></div>
+      </div>
+      <div class="mb-2"><label class="small fw-bold">Sala (esatta come in Eventi)</label><input name="sala" class="form-control form-control-sm"></div>
+      <div class="mb-3"><label class="small fw-bold">Note turno</label><input name="note" class="form-control form-control-sm"></div>
+      <button type="submit" class="btn btn-warning fw-bold w-100">Salva Turno</button>
+    </form>`;
+  new bootstrap.Modal(document.getElementById("formModal")).show();
+}
+
+function openModalViaggio() {
+  const evOpts = DB.eventi.map(e => `<option value="${e["Evento"]}">${e["Evento"]}</option>`).join("");
+  const furgOpts = `<option value="">-- Seleziona Furgone --</option>` + (DB.logistica.furgoni||[]).map(f => `<option value="${f.nome}">${f.nome}</option>`).join("");
+  const drvOpts = `<option value="">-- Seleziona Driver --</option>` + (DB.logistica.driver||[]).map(d => `<option value="${d.nome}">${d.nome}</option>`).join("");
+  const tipoOpts = (DB.logistica.tipiViaggio||["Solo Consegna","Solo Ritiro","Scarico e Montaggio","Smontaggio e Ricarico"]).map(t => `<option value="${t}">${t}</option>`).join("");
+
+  document.getElementById("formModalTitle").innerText = "Programma Viaggio Furgone";
+  document.getElementById("formModalBody").innerHTML = `
+    <form onsubmit="submitSheetAction(event, 'saveViaggio', null)">
+      <div class="mb-2"><label class="small fw-bold">Evento*</label><select name="evento" class="form-select form-select-sm">${evOpts}</select></div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Data*</label><input type="date" name="data" class="form-control form-control-sm" required></div>
+        <div class="col-6"><label class="small fw-bold">Tipo Viaggio</label><select name="tipoViaggio" class="form-select form-select-sm">${tipoOpts}</select></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Furgone</label><select name="furgone" class="form-select form-select-sm">${furgOpts}</select></div>
+        <div class="col-6"><label class="small fw-bold">Driver</label><select name="driver" class="form-select form-select-sm">${drvOpts}</select></div>
+      </div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Ora Scarico (es. 9:00)</label><input name="oraScarico" class="form-control form-control-sm"></div>
+        <div class="col-6"><label class="small fw-bold">Ora Ricarico (es. 18:00)</label><input name="oraRicarico" class="form-control form-control-sm"></div>
+      </div>
+      <div class="mb-3"><label class="small fw-bold">Note Logistica</label><input name="note" class="form-control form-control-sm"></div>
+      <button type="submit" class="btn btn-warning fw-bold w-100">Salva Viaggio</button>
+    </form>`;
+  new bootstrap.Modal(document.getElementById("formModal")).show();
+}
+
+function openModalAssenza() {
+  const techOpts = DB.tecnici.map(t => `<option value="${t["Nome nel planning"]}">${t["Nome nel planning"]}</option>`).join("");
+  const motOpts = (DB.liste.motivi||["Ferie","Non disponibile","Malattia","Permesso"]).map(m => `<option value="${m}">${m}</option>`).join("");
+  document.getElementById("formModalTitle").innerText = "Segnala Assenza / Indisponibilità";
+  document.getElementById("formModalBody").innerHTML = `
+    <form onsubmit="submitSheetAction(event, 'saveAssenza', null)">
+      <div class="mb-2"><label class="small fw-bold">Tecnico*</label><select name="tecnico" class="form-select form-select-sm">${techOpts}</select></div>
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="small fw-bold">Dal*</label><input type="date" name="dal" class="form-control form-control-sm" required></div>
+        <div class="col-6"><label class="small fw-bold">Al (vuoto = 1 giorno)</label><input type="date" name="al" class="form-control form-control-sm"></div>
+      </div>
+      <div class="mb-2"><label class="small fw-bold">Motivo</label><select name="motivo" class="form-select form-select-sm">${motOpts}</select></div>
+      <div class="mb-3"><label class="small fw-bold">Note</label><input name="note" class="form-control form-control-sm"></div>
+      <button type="submit" class="btn btn-danger fw-bold w-100">Registra Assenza</button>
+    </form>`;
+  new bootstrap.Modal(document.getElementById("formModal")).show();
+}
+
+async function submitSheetAction(e, action, rowIndex) {
+  e.preventDefault();
+  const formData = Object.fromEntries(new FormData(e.target).entries());
+  bootstrap.Modal.getInstance(document.getElementById("formModal")).hide();
+  document.getElementById("loaderOverlay").style.display = "flex";
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ password: editPassword, action: action, rowIndex: rowIndex, data: formData })
+    });
+    const out = await res.json();
+    if (!out.success) {
+      alert("Errore salvataggio: " + out.error);
+    } else {
+      await loadAllData();
+    }
+  } catch (err) {
+    alert("Errore di rete durante il salvataggio.");
+  }
+  document.getElementById("loaderOverlay").style.display = "none";
+}
+</script>
+</body>
+</html>
